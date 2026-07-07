@@ -47,7 +47,7 @@ python3 --version
 ### Install
 
 ```bash
-pip install https://github.com/chbrandt/interlink-echo-plugin/archive/refs/tags/v0.1.0.tar.gz
+pip install https://github.com/chbrandt/interlink-echo-plugin/archive/refs/tags/v0.2.tar.gz
 ```
 
 This will install the plugin and create an entrypoint/script named `interlink-echo-plugin`.
