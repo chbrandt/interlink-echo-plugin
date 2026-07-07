@@ -1,6 +1,7 @@
 """
-Minimalist interLink plugin — echoes every call to stdout and returns
-the minimal valid response required by the interLink plugin API.
+Echo interLink plugin — echoes every call to stdout and drives a simulated
+SLURM-style pod lifecycle (waiting -> running -> terminated) with disk
+persistence, so it behaves like the docker/slurm plugins without a backend.
 
 Run with:
     uvicorn interlink_echo_plugin:app --host 0.0.0.0 --port 4000
@@ -14,7 +15,14 @@ from fastapi.responses import PlainTextResponse, HTMLResponse
 
 import interlink
 
-app = FastAPI(title="Minimalist interLink Plugin")
+from .config import config
+from .store import PodStore
+
+app = FastAPI(title="Echo interLink Plugin")
+
+# Single shared store: hot in-memory copy backed by an on-disk state.json
+# (and per-pod slurm-<jid>.out job output files) under DataRootFolder.
+store = PodStore(config)
 
 
 # ---------------------------------------------------------------------------
@@ -49,51 +57,30 @@ def _dump(label: str, obj) -> None:
 @app.post("/create")
 async def create_pod(pod: interlink.Pod) -> interlink.CreateStruct:
     _dump("CREATE", pod)
-    # Return a CreateStruct with the required fields
-    # Note: Field names use aliases (PodUID/PodJID in JSON, pod_uid/pod_jid in Python)
+    jid = store.create(pod)
     return interlink.CreateStruct(
         pod_uid=pod.pod.metadata.uid or "unknown-uid",
-        pod_jid="minimalist-1",
+        pod_jid=jid,
     )
 
 
 @app.post("/delete")
 async def delete_pod(pod: interlink.PodRequest) -> str:
     _dump("DELETE", pod)
+    store.delete(pod)
     return f"Pod '{pod.metadata.uid}' deleted"
 
 
 @app.get("/status")
 async def status_pod(pods: List[interlink.PodRequest]) -> List[interlink.PodStatus]:
     _dump("STATUS", pods)
-    result = []
-    for pod in pods:
-        result.append(
-            interlink.PodStatus(
-                name=pod.metadata.name or "unknown",
-                uid=pod.metadata.uid or "unknown-uid",  # Note: uid field (not UID)
-                namespace=pod.metadata.namespace or "default",
-                containers=[
-                    interlink.ContainerStatus(
-                        name=c.name,
-                        state=interlink.ContainerStates(
-                            waiting=interlink.StateWaiting(
-                                reason="Received by minimalist plugin",
-                                message="Pod handled by minimalist plugin - no actual backend"
-                            ),
-                        ),
-                    )
-                    for c in pod.spec.containers
-                ],
-            )
-        )
-    return result
+    return [store.status(p) for p in pods]
 
 
 @app.get("/getLogs", response_class=PlainTextResponse)
 async def get_logs(req: interlink.LogRequest) -> bytes:
     _dump("GET LOGS", req)
-    return b"[minimalist-plugin] no logs available\n"
+    return store.get_logs(req)
 
 @app.get("/", response_class=HTMLResponse, include_in_schema=False)
 async def root():
@@ -101,8 +88,8 @@ async def root():
     <html>
         <head><title>interLink Echo Plugin</title></head>
         <body>
-            <h1>Minimalist interLink Plugin</h1>
-            <p>This plugin echoes all requests to stdout and returns minimal valid responses.</p>
+            <h1>Echo interLink Plugin</h1>
+            <p>This plugin echoes all requests to stdout and drives a simulated SLURM-style pod lifecycle.</p>
             <p>See the <a href="/docs">docs/</a> for endpoints.</p>
         </body>
     </html>

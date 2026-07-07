@@ -1,0 +1,24 @@
+# Echo interLink plugin configuration
+#
+# Mirrors the flat PascalCase YAML layout of SlurmConfig.yaml /
+# DockerConfig. Resolved with the same precedence as the Go plugins'
+# NewSlurmConfig():
+#   ECHOCONFIGPATH env -> /etc/interlink/EchoConfig.yaml -> built-in defaults
+# Selected fields can be overridden by environment variables (applied last).
+
+# --- Fields shared with the docker/slurm plugin configs ---
+SidecarPort: "4000"
+Socket: ""
+ExportPodData: true
+CommandPrefix: ""
+DataRootFolder: "./echo-data/"
+Namespace: "vk"
+VerboseLogging: true
+ErrorsOnlyLogging: false
+
+# --- Echo-specific: simulated SLURM-style lifecycle timing ---
+# A pod is Waiting for WaitSeconds, Running for RunSeconds, then Terminated
+# with ExitCode. Tunable via ECHO_WAIT_SECONDS / ECHO_RUN_SECONDS / ECHO_EXIT_CODE.
+WaitSeconds: 2
+RunSeconds: 5
+ExitCode: 0

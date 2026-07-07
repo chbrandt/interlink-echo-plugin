@@ -1,7 +1,9 @@
 # Echo interLink Plugin
 
-A minimal implementation of an interLink plugin that echoes all requests
-to stdout and returns minimal valid responses.
+An interLink plugin that echoes all requests to stdout and drives a
+simulated SLURM-style pod lifecycle (waiting -> running -> terminated)
+with disk persistence — behaving like the docker/slurm plugins without
+needing a real backend.
 
 ## Purpose
 
@@ -16,7 +18,11 @@ This plugin serves as:
 - ✅ Implements all required interLink plugin endpoints (`/create`, `/delete`, `/status`, `/getLogs`)
 - ✅ Uses the official `interlink-plugin-sdk` Python package for type safety
 - ✅ Pretty-prints all incoming requests to stdout for debugging
-- ✅ Returns minimal valid responses to satisfy the interLink API contract
+- ✅ Drives a simulated pod lifecycle: `waiting` -> `running` -> `terminated`
+- ✅ Tracks pod→job mapping with a synthetic `jid` (like Slurm's JID)
+- ✅ Writes a SLURM-style `slurm-<jid>.out` job output file containing the pod manifest
+- ✅ Persists state to disk so the lifecycle survives restarts
+- ✅ Configurable via `EchoConfig.yaml` (mirrors the docker/slurm plugin configs)
 - ✅ Built with FastAPI for modern async Python web framework
 
 ## Requirements
@@ -24,6 +30,7 @@ This plugin serves as:
 - **Python 3.11+** (required by interlink-plugin-sdk)
 - FastAPI
 - uvicorn
+- PyYAML
 - interlink-plugin-sdk (local package)
 
 ## Installation
@@ -97,31 +104,36 @@ curl -X POST http://localhost:4000/create \
 
 ### POST /create
 
-Creates a pod and returns a CreateStruct with PodUID and PodJID.
+Registers a pod in the in-memory store, assigns a synthetic job id
+(`PodJID="echo-<n>"`), and writes a `slurm-<jid>.out` job output file.
 
 **Request**: `Pod` object from interlink-plugin-sdk
-**Response**: `CreateStruct` with `PodUID` and `PodJID="1"`
+**Response**: `CreateStruct` with `PodUID` and `PodJID="echo-<n>"`
 
 ### POST /delete
 
-Deletes a pod.
+Removes a pod from the store and deletes its on-disk directory (like `scancel`).
 
 **Request**: `PodRequest` object
 **Response**: String confirmation message
 
 ### GET /status
 
-Returns the status of one or more pods.
+Returns the status of one or more pods, advancing each through the simulated
+lifecycle based on elapsed time since creation.
 
 **Request**: List of `PodRequest` objects
-**Response**: List of `PodStatus` objects with containers in "waiting" state
+**Response**: List of `PodStatus` objects; containers transition
+`waiting` -> `running` -> `terminated` over time, with `JID` populated
 
 ### GET /getLogs
 
-Returns logs for a specific container.
+Returns the `slurm-<jid>.out` job output for a pod, sliced per the request
+options (`tail`, `limitBytes`, `timestamps`, `sinceSeconds`/`sinceTime`).
 
 **Request**: `LogRequest` object
-**Response**: Plain text logs (minimal placeholder message)
+**Response**: Plain text logs (synthetic SLURM-style output containing the
+pod manifest + lifecycle lines)
 
 ## Example Output
 
@@ -146,6 +158,62 @@ When a pod creation request is received, the plugin prints:
 ============================================================
 ```
 
+## Configuration
+
+The plugin reads `EchoConfig.yaml` (flat PascalCase YAML, mirroring
+`SlurmConfig.yaml`/`DockerConfig`). The config path is resolved with the same
+precedence as the Go plugins' `NewSlurmConfig()`:
+
+1. `ECHOCONFIGPATH` env var
+2. `/etc/interlink/EchoConfig.yaml`
+3. built-in defaults (if no file is found, the plugin runs on defaults)
+
+Selected fields can be overridden by environment variables (applied last):
+
+| Field | Env override |
+|---|---|
+| `SidecarPort` | `SIDECARPORT` |
+| `DataRootFolder` | `DATAROOTFOLDER` |
+| `Namespace` | `NAMESPACE` |
+| `VerboseLogging` | `VERBOSELOGGING` |
+| `ErrorsOnlyLogging` | `ERRORSONLYLOGGING` |
+| `WaitSeconds` | `ECHO_WAIT_SECONDS` |
+| `RunSeconds` | `ECHO_RUN_SECONDS` |
+| `ExitCode` | `ECHO_EXIT_CODE` |
+
+See [`EchoConfig.yaml`](EchoConfig.yaml) for a commented example.
+
+## Simulated Lifecycle
+
+Instead of a real backend, the plugin simulates a SLURM-style pod lifecycle
+in process memory, advanced on each `/status` call from the persisted
+`created_at` timestamp:
+
+- **waiting** — for the first `WaitSeconds` (default 2s)
+- **running** — for the next `RunSeconds` (default 5s), with `startedAt` set
+- **terminated** — after `WaitSeconds + RunSeconds`, with `exitCode`
+  (default 0, `reason="Completed"`; non-zero → `reason="Failed"`)
+
+This lets you test controllers, restart policies, and job completion against
+the Virtual Kubelet without a real scheduler.
+
+## Job Output File
+
+On `/create`, the plugin writes a `slurm-<jid>.out` file under
+`<DataRootFolder>/<namespace>-<uid>/` containing a synthetic SLURM job
+preamble, the full pod manifest (as JSON), and lifecycle transition lines
+(`== state: PENDING ==`, `== state: RUNNING ==`, `== state: COMPLETED ==`).
+`/getLogs` serves this file, mimicking how the Slurm plugin reads container
+output from a shared filesystem.
+
+## Persistence
+
+The pod store is persisted to `<DataRootFolder>/state.json` (written
+atomically). Because `created_at` is persisted, the lifecycle resumes
+correctly after a restart — a pod created before the restart continues
+advancing based on real elapsed wall-clock time. Mount a volume at `/data`
+(Docker) or set `DataRootFolder` to a shared path to retain state.
+
 ## Docker Deployment
 
 Build the Docker image:
@@ -154,10 +222,18 @@ Build the Docker image:
 docker build -t interlink-echo-plugin -f docker/Dockerfile .
 ```
 
-Run the container:
+Run the container (mount a volume to persist state across restarts):
 
 ```bash
-docker run -p 4000:4000 interlink-echo-plugin
+docker run -p 4000:4000 -v echo-data:/data interlink-echo-plugin
+```
+
+To use a custom config, mount it at `/etc/interlink/EchoConfig.yaml`:
+
+```bash
+docker run -p 4000:4000 -v echo-data:/data \
+  -v ./EchoConfig.yaml:/etc/interlink/EchoConfig.yaml:ro \
+  interlink-echo-plugin
 ```
 
 ## Integration with interLink
@@ -172,11 +248,13 @@ SidecarURL: "http://localhost:4000"  # This plugin's address
 
 ## Development
 
-This plugin is intentionally minimal. For production use, you would extend it to:
+This plugin simulates a workload backend in process memory. To turn it into a
+real plugin, replace the `PodStore` in `interlink_echo_plugin/store.py` with
+calls to an actual backend (Slurm, Docker, etc.):
 
-1. **Actually manage workloads** (e.g., submit to Slurm, create Docker containers, etc.)
-2. **Track job states** and return real status information
-3. **Implement proper logging** retrieval from your backend
+1. **Submit real workloads** in `PodStore.create()` (e.g. `sbatch`, `docker run`)
+2. **Query real job state** in `PodStore.status()` (e.g. `squeue`, `docker ps`)
+3. **Retrieve real logs** in `PodStore.get_logs()` from your backend
 4. **Add error handling** and validation
 5. **Implement authentication** if required
 

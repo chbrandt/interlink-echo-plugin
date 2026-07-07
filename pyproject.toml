@@ -23,6 +23,9 @@ dynamic = [
     "dependencies"
 ]
 
+[project.optional-dependencies]
+test = ["pytest>=7.0", "httpx>=0.24"]
+
 [tool.setuptools.dynamic]
 dependencies = {file = "requirements.txt"}
 

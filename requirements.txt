@@ -4,3 +4,6 @@ interlink @ https://github.com/interlink-hq/interlink-plugin-sdk/archive/refs/ta
 # Web framework dependencies
 fastapi>=0.114.0
 uvicorn[standard]>=0.24.0
+
+# Configuration file loading (mirrors the Go plugins' go-yaml)
+pyyaml>=6.0

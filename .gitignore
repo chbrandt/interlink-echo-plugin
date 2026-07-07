@@ -5,3 +5,9 @@ __pycache__/
 dist/
 build/
 .eggs/
+
+# Runtime: persisted pod state and job output files (DataRootFolder default)
+echo-data/
+
+# Test artifacts
+.pytest_cache/
