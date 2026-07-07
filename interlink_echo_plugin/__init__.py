@@ -3,7 +3,7 @@ Minimalist interLink plugin — echoes every call to stdout and returns
 the minimal valid response required by the interLink plugin API.
 
 Run with:
-    uvicorn plugin:app --host 0.0.0.0 --port 4000
+    uvicorn interlink_echo_plugin:app --host 0.0.0.0 --port 4000
 """
 
 import json

@@ -40,7 +40,7 @@ python3 --version
 ### Install
 
 ```bash
-pip install https://github.com/chbrandt/interlink-echo-plugin/archive/refs/tags/v0.1.1.tar.gz
+pip install https://github.com/chbrandt/interlink-echo-plugin/archive/refs/tags/v0.1.0.tar.gz
 ```
 
 This will install the plugin and create an entrypoint/script named `interlink-echo-plugin`.
@@ -55,7 +55,7 @@ interlink-echo-plugin
 ### Install
 
 ```bash
-cd interlink-minimalist-plugin
+cd interlink-echo-plugin
 
 # If using system Python 3.11+
 pip install -e . 
@@ -67,10 +67,10 @@ Start the plugin server:
 
 ```bash
 # Using system Python 3.11+
-uvicorn plugin:app --host 0.0.0.0 --port 4000
+uvicorn interlink_echo_plugin:app --host 0.0.0.0 --port 4000
 
 # Using Anaconda Python
-/opt/anaconda3/bin/python -m uvicorn plugin:app --host 0.0.0.0 --port 4000
+/opt/anaconda3/bin/python -m uvicorn interlink_echo_plugin:app --host 0.0.0.0 --port 4000
 ```
 
 The plugin will be available at `http://localhost:4000`.
@@ -151,13 +151,13 @@ When a pod creation request is received, the plugin prints:
 Build the Docker image:
 
 ```bash
-docker build -t interlink-minimalist-plugin .
+docker build -t interlink-echo-plugin -f docker/Dockerfile .
 ```
 
 Run the container:
 
 ```bash
-docker run -p 4000:4000 interlink-minimalist-plugin
+docker run -p 4000:4000 interlink-echo-plugin
 ```
 
 ## Integration with interLink
