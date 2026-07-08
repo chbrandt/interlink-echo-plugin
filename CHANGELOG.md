@@ -8,6 +8,14 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-07-08
+
+### Added
+
+- GH Actions CI workflow matrix for Python 3.11, 3.12, 3.13, and 3.14
+- GH Actions Docker build and push workflow for `ghcr.io/chbrandt/interlink-echo-plugin:latest` and `ghcr.io/chbrandt/interlink-echo-plugin:<tag>` on new tags
+- GH Action linting workflow for ruff
+
 ## [0.2] - 2026-07-07
 
 ### Added
