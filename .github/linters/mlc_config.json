@@ -1,0 +1,13 @@
+{
+  "ignorePatterns": [
+    { "pattern": "^https?://localhost" },
+    { "pattern": "^https?://127\\.0\\.0\\.1" },
+    { "pattern": "^https://github.com/chbrandt/interlink-echo-plugin/(compare|releases)" }
+  ],
+  "timeoutInMilliseconds": 10000,
+  "retryOn429": true,
+  "retryCount": 3,
+  "httpHeaders": [
+    { "urls": ["https://github.com", "https://api.github.com"], "headers": { "User-Agent": "markdown-link-check" } }
+  ]
+}

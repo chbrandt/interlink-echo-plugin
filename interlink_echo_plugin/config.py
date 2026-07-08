@@ -19,7 +19,8 @@ zero-config quick-start (``uvicorn interlink_echo_plugin:app``) keeps working.
 from __future__ import annotations
 
 import os
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field
@@ -93,7 +94,7 @@ def load_config() -> EchoConfig:
     path = os.environ.get("ECHOCONFIGPATH") or _DEFAULT_CONFIG_PATH
 
     if os.path.isfile(path):
-        with open(path, "r") as fh:
+        with open(path) as fh:
             raw = yaml.safe_load(fh) or {}
         cfg = EchoConfig.model_validate(raw)
     else:

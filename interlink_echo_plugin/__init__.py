@@ -8,12 +8,10 @@ Run with:
 """
 
 import json
-from typing import List
-
-from fastapi import FastAPI
-from fastapi.responses import PlainTextResponse, HTMLResponse
 
 import interlink
+from fastapi import FastAPI
+from fastapi.responses import HTMLResponse, PlainTextResponse
 
 from .config import config
 from .store import PodStore
@@ -29,6 +27,7 @@ store = PodStore(config)
 # Helper
 # ---------------------------------------------------------------------------
 
+
 def _dump(label: str, obj) -> None:
     """Pretty-print an interLink request object to stdout."""
     try:
@@ -43,16 +42,17 @@ def _dump(label: str, obj) -> None:
             data = obj
     except Exception:
         data = str(obj)
-    print(f"\n{'='*60}")
+    print(f"\n{'=' * 60}")
     print(f"  {label}")
-    print(f"{'='*60}")
+    print(f"{'=' * 60}")
     print(json.dumps(data, indent=2, default=str))
-    print(f"{'='*60}\n")
+    print(f"{'=' * 60}\n")
 
 
 # ---------------------------------------------------------------------------
 # Endpoints
 # ---------------------------------------------------------------------------
+
 
 @app.post("/create")
 async def create_pod(pod: interlink.Pod) -> interlink.CreateStruct:
@@ -72,7 +72,7 @@ async def delete_pod(pod: interlink.PodRequest) -> str:
 
 
 @app.get("/status")
-async def status_pod(pods: List[interlink.PodRequest]) -> List[interlink.PodStatus]:
+async def status_pod(pods: list[interlink.PodRequest]) -> list[interlink.PodStatus]:
     _dump("STATUS", pods)
     return [store.status(p) for p in pods]
 
@@ -81,6 +81,7 @@ async def status_pod(pods: List[interlink.PodRequest]) -> List[interlink.PodStat
 async def get_logs(req: interlink.LogRequest) -> bytes:
     _dump("GET LOGS", req)
     return store.get_logs(req)
+
 
 @app.get("/", response_class=HTMLResponse, include_in_schema=False)
 async def root():

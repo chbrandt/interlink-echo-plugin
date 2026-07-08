@@ -1,0 +1,76 @@
+# Cline rules — interlink-echo-plugin
+
+A Python interLink plugin that echoes API calls to stdout and simulates a
+SLURM-style pod lifecycle (waiting -> running -> terminated) with disk
+persistence. No real backend — it is a reference, test fixture, and template.
+
+## Stack
+
+- Python 3.11+ (target 3.11, 3.12, 3.13, 3.14). FastAPI + uvicorn + interlink-plugin-sdk
+  (Pydantic) + PyYAML. Tests: pytest + FastAPI TestClient (httpx).
+- It is a package, not a single file. Do NOT recreate `plugin.py`/`plugin:app`.
+
+## Local environment
+
+- Run ALL local Python commands (tests, lint, build, smoke scripts) inside a
+  project-root virtualenv at `.venv`. Never use the system `python3`/`pytest`/
+  `ruff` for project work.
+- If `.venv/` does not exist, create it: `python3 -m venv .venv`
+- Install or update dependencies into it:
+  `.venv/bin/python -m pip install -e .[test]`
+  (re-run whenever requirements.txt or pyproject.toml change).
+- Invoke tools via the venv binaries (`.venv/bin/pytest`, `.venv/bin/ruff`,
+  `.venv/bin/python`) rather than relying on `activate`, so each command is
+  self-contained.
+- `.venv/` is git-ignored — never commit it.
+
+## Layout
+
+- `interlink_echo_plugin/` — the package (`__init__.py`=FastAPI app+routes,
+  `__main__.py`=entrypoint, `config.py`=config loader, `store.py`=PodStore).
+- `tests/` — pytest; `conftest.py` isolates the test data root via env.
+- `docker/Dockerfile` — the build context is the REPO ROOT, not docker/:
+  `docker build -f docker/Dockerfile .`  (never `docker build docker/`).
+- `EchoConfig.yaml` — example config baked into the image.
+
+## Code conventions
+
+- SDK models use PascalCase aliases. Serialize for the wire with
+  `.model_dump(by_alias=True)`; construct with python field names.
+- Keep the `_dump()` stdout echo on every endpoint — it is the plugin's identity.
+- New pod state belongs in `PodStore` (`store.py`); routes stay thin.
+- `PodStore` takes an injectable `now` callable — write lifecycle unit tests
+  deterministically with it, NOT with `time.sleep`.
+- Single-process only: in-memory dict + atomic `state.json`. No DB, no locking
+  beyond the in-process `threading.RLock`.
+
+## Tests
+
+- Run: `.venv/bin/pytest tests/`
+- Install dev deps: `.venv/bin/python -m pip install -e .[test]`
+- httpx gotcha: for GET endpoints with a body (`/status`, `/getLogs`) use
+  `client.request("GET", url, json=...)`, NOT `client.get(url, json=...)`.
+- Config tests must clear override env vars first (see `_clear_overrides`).
+
+## Config
+
+- `EchoConfig.yaml` is flat PascalCase YAML (mirrors SlurmConfig.yaml).
+- Path precedence: `ECHOCONFIGPATH` env -> `/etc/interlink/EchoConfig.yaml`
+  -> built-in defaults. Env overrides applied last. Do NOT make the file
+  mandatory (keep the zero-config quick-start working).
+
+## Versioning & docs
+
+- `version` in `pyproject.toml` MUST equal the latest git tag.
+- `CHANGELOG.md` follows Keep a Changelog; keep an `[Unreleased]` section on top.
+- Keep `README.md` endpoint/CLI examples in sync with the actual code.
+
+## Linting
+
+- ruff for lint + format: `.venv/bin/ruff check .` and
+  `.venv/bin/ruff format --check .`. Line length 88.
+
+## Reference
+
+- Sibling plugins (Go, same API contract): ../interlink-docker-plugin,
+  ../interlink-slurm-plugin. SDK: ../interlink-plugin-sdk.

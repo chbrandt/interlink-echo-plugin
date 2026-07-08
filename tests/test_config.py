@@ -1,12 +1,17 @@
 import textwrap
 
-from interlink_echo_plugin.config import EchoConfig, load_config
+from interlink_echo_plugin.config import load_config
 
 # Env vars that load_config() applies as overrides on top of the file/defaults.
 _OVERRIDE_ENVS = [
-    "SIDECARPORT", "DATAROOTFOLDER", "NAMESPACE",
-    "VERBOSELOGGING", "ERRORSONLYLOGGING",
-    "ECHO_WAIT_SECONDS", "ECHO_RUN_SECONDS", "ECHO_EXIT_CODE",
+    "SIDECARPORT",
+    "DATAROOTFOLDER",
+    "NAMESPACE",
+    "VERBOSELOGGING",
+    "ERRORSONLYLOGGING",
+    "ECHO_WAIT_SECONDS",
+    "ECHO_RUN_SECONDS",
+    "ECHO_EXIT_CODE",
 ]
 
 

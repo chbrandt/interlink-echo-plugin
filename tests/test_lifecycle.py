@@ -161,7 +161,7 @@ def test_getlogs_tail(tmp_path):
     t0 = 3000.0
     s = PodStore(cfg, now=lambda: t0)
     s.create(_pod(uid="log-uid"), now=t0)
-    s.status(_req(uid="log-uid"), now=t0 + 3)   # RUNNING line
+    s.status(_req(uid="log-uid"), now=t0 + 3)  # RUNNING line
     s.status(_req(uid="log-uid"), now=t0 + 10)  # COMPLETED line
     logreq = interlink.LogRequest(
         namespace="default",

@@ -26,8 +26,8 @@ import os
 import shutil
 import threading
 import time
-from datetime import datetime, timezone
-from typing import Callable, Dict, List, Optional
+from collections.abc import Callable
+from datetime import UTC, datetime
 
 import interlink
 
@@ -36,17 +36,17 @@ from .config import EchoConfig
 _TS_FMT = "%Y-%m-%dT%H:%M:%SZ"
 
 
-def _iso(ts: Optional[float]) -> Optional[str]:
+def _iso(ts: float | None) -> str | None:
     if ts is None:
         return None
-    return datetime.fromtimestamp(ts, tz=timezone.utc).strftime(_TS_FMT)
+    return datetime.fromtimestamp(ts, tz=UTC).strftime(_TS_FMT)
 
 
-def _parse_iso(line: str) -> Optional[datetime]:
+def _parse_iso(line: str) -> datetime | None:
     """Parse a leading ISO-8601 timestamp from a log line, if present."""
     head = line.split(" ", 1)[0]
     try:
-        return datetime.strptime(head, _TS_FMT).replace(tzinfo=timezone.utc)
+        return datetime.strptime(head, _TS_FMT).replace(tzinfo=UTC)
     except (ValueError, TypeError):
         return None
 
@@ -58,7 +58,7 @@ class PodStore:
         self._cfg = cfg
         self._now = now
         self._lock = threading.RLock()
-        self._pods: Dict[str, dict] = {}
+        self._pods: dict[str, dict] = {}
         self._next_jid = 1
         self._data_root = cfg.data_root_folder
         os.makedirs(self._data_root, exist_ok=True)
@@ -146,7 +146,7 @@ class PodStore:
         return "terminated", self._cfg.exit_code
 
     def _container_state(
-        self, phase: str, exit_code: Optional[int], entry: dict
+        self, phase: str, exit_code: int | None, entry: dict
     ) -> interlink.ContainerStates:
         if phase == "running":
             return interlink.ContainerStates(
@@ -170,7 +170,7 @@ class PodStore:
     # ------------------------------------------------------------------ #
     # Public API
     # ------------------------------------------------------------------ #
-    def create(self, pod: interlink.Pod, now: Optional[float] = None) -> str:
+    def create(self, pod: interlink.Pod, now: float | None = None) -> str:
         """Register a pod, write its job output file, and return its jid."""
         ts = self._now() if now is None else now
         req = pod.pod
@@ -196,7 +196,7 @@ class PodStore:
             return jid
 
     def status(
-        self, req: interlink.PodRequest, now: Optional[float] = None
+        self, req: interlink.PodRequest, now: float | None = None
     ) -> interlink.PodStatus:
         """Advance and return the pod status at time ``now``."""
         ts = self._now() if now is None else now
@@ -280,14 +280,14 @@ class PodStore:
         if opts.tail:
             lines = text.split("\n")
             if opts.tail < len(lines):
-                lines = lines[-opts.tail:]
+                lines = lines[-opts.tail :]
             text = "\n".join(lines)
 
         # LimitBytes: last N bytes (mirrors docker/slurm GetLogs limit handling)
         elif opts.limit_bytes:
             encoded = text.encode("utf-8")
             if opts.limit_bytes < len(encoded):
-                text = encoded[-opts.limit_bytes:].decode("utf-8", errors="replace")
+                text = encoded[-opts.limit_bytes :].decode("utf-8", errors="replace")
 
         # Since filtering on lines carrying a leading ISO timestamp
         if opts.since_seconds or opts.since_time:
@@ -296,8 +296,8 @@ class PodStore:
         return text.encode("utf-8")
 
     def _filter_since(self, text: str, opts) -> str:
-        now = datetime.now(timezone.utc)
-        kept: List[str] = []
+        now = datetime.now(UTC)
+        kept: list[str] = []
         for line in text.split("\n"):
             ts = _parse_iso(line)
             if ts is None:
@@ -315,7 +315,7 @@ class PodStore:
     # ------------------------------------------------------------------ #
     # Test helpers
     # ------------------------------------------------------------------ #
-    def reload(self) -> "PodStore":
+    def reload(self) -> PodStore:
         """Re-read ``state.json`` from disk (used to verify persistence)."""
         self._load()
         return self

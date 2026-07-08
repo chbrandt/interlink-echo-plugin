@@ -11,3 +11,6 @@ echo-data/
 
 # Test artifacts
 .pytest_cache/
+
+# Virtual environment (created locally; never committed)
+.venv/
